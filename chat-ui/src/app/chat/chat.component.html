@@ -1,0 +1,23 @@
+<div class="chat-container">
+  <header class="chat-header">
+    <span class="title">Semantic Kernel Chat</span>
+    <span class="status" [class.online]="signalr.connected()">
+      {{ signalr.connected() ? 'Connected' : 'Connecting…' }}
+    </span>
+  </header>
+
+  <div class="chat-box" #chatBox>
+    @for (msg of messages(); track $index) {
+      <div class="bubble" [class.user]="msg.role === 'user'"
+           [class.assistant]="msg.role === 'assistant'">{{ msg.text }}</div>
+    } @empty {
+      <div class="empty">Start by typing a message 👋</div>
+    }
+  </div>
+
+  <form class="chat-input" (ngSubmit)="send()">
+    <input [(ngModel)]="input" name="prompt" autocomplete="off"
+           placeholder="Type your message…" [disabled]="!signalr.connected()" />
+    <button type="submit" [disabled]="!input.trim() || !signalr.connected()">Send</button>
+  </form>
+</div>
