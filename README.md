@@ -1,112 +1,106 @@
-# Semantic Kernel SignalR Streaming AI Chat
+# Semantic Kernel + SignalR — Streaming AI Chat
 
-This project demonstrates a real-time AI-powered chat application using Microsoft Semantic Kernel, SignalR, and OpenAI. The application streams AI responses to user prompts in real-time, leveraging the power of Semantic Kernel plugins and SignalR for seamless communication.
+A real-time, AI-powered chat application built with **Microsoft Semantic Kernel**, **SignalR**, and **Angular**. AI responses are streamed token-by-token to the browser in real time, and Semantic Kernel automatically invokes custom plugins (function calling) to answer questions — e.g. doing math or fetching best-selling products from a separate API.
+
+> _Add a screenshot or GIF here once you have one:_
+> `![Chat UI](docs/screenshot.png)`
 
 ## Features
 
-- **Real-Time AI Chat**: Stream AI-generated responses to user inputs in real-time.
-- **Microsoft Semantic Kernel**: Utilize Semantic Kernel for AI capabilities and plugin extensibility.
-- **SignalR Integration**: Enable real-time communication between the server and clients (already included as a dependency in ASP.NET Core).
-- **OpenAI Integration**: Connect to OpenAI for generating AI responses.
-- **Extensible Plugins**: Add custom plugins like `CalculatorPlugin` and `ProductPlugin`.
+- **Real-time streaming** — AI responses stream live to the UI over SignalR.
+- **Semantic Kernel function calling** — the model decides when to call plugins:
+  - `CalculatorPlugin` — performs addition.
+  - `ProductPlugin` — fetches best-selling products from a separate Web API.
+- **Conversation memory** — chat history is kept per connection, so the model can reason over previous answers.
+- **Angular front-end** — modern, responsive chat UI with message bubbles, Markdown rendering, and live connection status.
 
-## Project Structure
+## Architecture
+
+| Project | Description | Default URL |
+|---|---|---|
+| `SemanticKernel_SignalR` | Main API: SignalR hub (`/ai-hub`), `/chat` endpoint, Semantic Kernel + plugins | `http://localhost:5047` |
+| `BestSelling.API` | Minimal API exposing `/best-selling-products` (called by `ProductPlugin`) | `http://localhost:5152` |
+| `chat-ui` | Angular single-page chat client | `http://localhost:4200` |
 
 ```
-BestSelling.API/
-SemanticKernel_SignalR/
-UI/
+SemanticKernel_SignalR/   → main backend (Semantic Kernel, SignalR, plugins)
+BestSelling.API/          → products API
+chat-ui/                  → Angular front-end
 ```
 
 ## Prerequisites
 
 - [.NET 9.0 SDK](https://dotnet.microsoft.com/)
-- [Node.js](https://nodejs.org/) (for the UI)
-- OpenAI API Key
+- [Node.js](https://nodejs.org/) (18+)
+- [Angular CLI](https://angular.dev/tools/cli) — `npm install -g @angular/cli`
+- An API key from [OpenRouter](https://openrouter.ai/keys) (or any OpenAI-compatible endpoint)
 
 ## Setup
 
-### Backend
+### 1. Configure the AI provider
 
-1. Clone the repository:
-```bash
-git clone <repository-url>
-cd SemanticKernel_SignalR
-```
+In `SemanticKernel_SignalR/appsettings.Development.json`, fill in your credentials:
 
-2. Configure OpenAI settings in `appsettings.Development.json`:
 ```json
 {
   "OpenAI": {
-    "ModelId": "<your-model-id>",
+    "ModelId": "model",
     "ApiKey": "<your-api-key>",
     "Endpoint": "https://openrouter.ai/api/v1"
   }
 }
 ```
 
-3. Restore dependencies and build the project:
-```bash
-dotnet restore
-dotnet build
-```
+> The endpoint defaults to OpenRouter. You can point `Endpoint`/`ModelId` at any OpenAI-compatible service.
 
-4. Run the backend:
+### 2. Run the backend
+
+Both APIs must be running. In two separate terminals:
+
 ```bash
+dotnet run --project BestSelling.API
 dotnet run --project SemanticKernel_SignalR
 ```
 
-### Frontend
+### 3. Run the front-end
 
-1. Navigate to the `UI` folder:
 ```bash
-cd UI
-```
-
-2. Install dependencies:
-```bash
+cd chat-ui
 npm install
+ng serve -o
 ```
 
-3. Start the frontend:
-```bash
-npm start
-```
+The app opens at `http://localhost:4200`.
 
 ## Usage
 
-1. Open the frontend in your browser (default: `http://localhost:...`).
-2. Enter a prompt in the input box and click "Send".
-3. View the AI-generated response streamed in real-time.
+Try prompts that show off the different capabilities:
+
+- **Streaming chat:** `Hi! Explain what Semantic Kernel is in 2 sentences.`
+- **Function calling (math):** `What is 1453 plus 2071?`
+- **Plugin + API call:** `List the best-selling products with their prices and units sold.`
+- **Memory + reasoning:** `Which of those products generated the most revenue?`
 
 ## Key Components
 
 ### Backend
+- **`AIService`** — generates AI responses and streams them to clients via SignalR.
+- **`AIHub`** — SignalR hub for real-time communication.
+- **`HistoryService`** — keeps chat history per connection.
+- **Plugins** — `CalculatorPlugin`, `ProductPlugin`.
 
-- **`AIService`**: Handles AI response generation and streams messages to clients via SignalR.
-- **`AIHub`**: SignalR hub for real-time communication.
-- **`HistoryService`**: Manages chat history for each connection.
-- **Plugins**:
-  - `CalculatorPlugin`: Example plugin for mathematical operations.
-  - `ProductPlugin`: Fetches best-selling products from an API.
-
-### Frontend
-
-- **`app.js`**: Manages SignalR connection and handles user interactions.
-- **`index.html`**: Basic UI for the chat application.
+### Front-end (`chat-ui`)
+- **`SignalrService`** — manages the hub connection and streams incoming message chunks.
+- **`ChatService`** — sends prompts to the `/chat` endpoint.
+- **`ChatComponent`** — renders the chat, groups streamed tokens into a single bubble, and renders Markdown.
 
 ## Extending the Application
 
-### Adding a New Plugin
-
-1. Create a new plugin class in the `Plugins` folder.
-2. Annotate methods with `[KernelFunction]` and provide descriptions.
-3. Register the plugin in `Program.cs`:
+### Add a new plugin
+1. Create a plugin class in `SemanticKernel_SignalR/Plugins`.
+2. Annotate methods with `[KernelFunction]` and a `[Description]`.
+3. Register it in `Program.cs`:
    ```csharp
    builder.Services.AddKernel()
        .Plugins.AddFromType<YourPlugin>();
    ```
-
-### Customizing the UI
-
-Modify the `index.html` and `style.css` files in the `UI` folder to update the look and feel of the chat application.
